@@ -10,9 +10,13 @@ import com.academy.banking.model.BankAccount;
 import com.academy.banking.config.DatabaseConnection;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.UUID;
 import java.util.List;
 import com.academy.banking.repository.AccountRepository;
 import java.util.Optional;
+import com.academy.banking.exception.InsufficientFundsException;
+import com.academy.banking.exception.AccountNotFoundException;
+
 
 public class Main {
 
@@ -33,30 +37,87 @@ public class Main {
             System.out.println("Veritabanı bağlantısı başarısız!");
             e.printStackTrace();
         }
-        AccountRepository repository =
-                new AccountRepository();
+        AccountRepository repository = new AccountRepository();
         JdbcAccountService service = new JdbcAccountService(repository);
+
         try {
-            BankAccount account = new BankAccount(
+            UUID transferId = service.transfer(
                     "TR004",
-                    "Zeynep",
-                    new BigDecimal("1000.00")
+                    "TR006",
+                    new BigDecimal("100.00")
             );
 
-            service.createAccount(account);
+            System.out.println("Transfer başarılı.");
+            System.out.println("Transfer ID: " + transferId);
 
-            System.out.println("Hesap başarıyla kaydedildi.");
+        } catch (AccountNotFoundException e) {
+            System.out.println(e.getMessage());
 
-            System.out.println(
-                    repository.findByAccountNumber("TR004")
-                            .map(BankAccount::getOwnerName)
-                            .orElse("Hesap bulunamadı.")
-            );
+        } catch (InsufficientFundsException e) {
+            System.out.println(e.getMessage());
 
-        } catch (AccountAlreadyExistsException ex) {
-            System.out.println(ex.getMessage());
-        } catch (SQLException exc) {
-            exc.printStackTrace();}
+        } catch (IllegalArgumentException e) {
+            System.out.println(e.getMessage());
+
+        } catch (SQLException e) {
+            e.printStackTrace();
+        }
+
+//        AccountRepository repository = new AccountRepository();
+//        JdbcAccountService service = new JdbcAccountService(repository);
+//
+//        try {
+//            service.withdraw("TR004", new BigDecimal("2000.00"));
+//
+//
+//
+//            BankAccount account = service
+//                    .getAccount("TR004")
+//                    .orElseThrow();
+//
+//            System.out.println("Para çekme başarılı.");
+//
+//            System.out.println(
+//                    "Yeni bakiye: " + account.getBalance()
+//            );
+//
+//        } catch (InsufficientFundsException e) {
+//            System.out.println(e.getMessage());
+//
+//        } catch (AccountNotFoundException e) {
+//            System.out.println(e.getMessage());
+//
+//        } catch (SQLException e) {
+//            e.printStackTrace();
+//        }
+
+
+
+
+//        AccountRepository repository =
+//                new AccountRepository();
+//        JdbcAccountService service = new JdbcAccountService(repository);
+//        try {
+//            BankAccount account = new BankAccount(
+//                    "TR004",
+//                    "Zeynep",
+//                    new BigDecimal("1000.00")
+//            );
+//
+//            service.createAccount(account);
+//
+//            System.out.println("Hesap başarıyla kaydedildi.");
+//
+//            System.out.println(
+//                    repository.findByAccountNumber("TR004")
+//                            .map(BankAccount::getOwnerName)
+//                            .orElse("Hesap bulunamadı.")
+//            );
+//
+//        } catch (AccountAlreadyExistsException ex) {
+//            System.out.println(ex.getMessage());
+//        } catch (SQLException exc) {
+//            exc.printStackTrace();}
 //
 //            try {
 //

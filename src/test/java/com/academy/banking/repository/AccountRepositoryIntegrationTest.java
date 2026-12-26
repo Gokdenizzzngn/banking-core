@@ -34,6 +34,13 @@ class AccountRepositoryIntegrationTest {
         try (Connection connection =
                      DatabaseConnection.getConnection()) {
 
+            try (PreparedStatement statement =
+                         connection.prepareStatement(
+                                 "DELETE FROM transactions"
+                         )) {
+                statement.executeUpdate();
+            }
+
             try (PreparedStatement deleteStatement =
                          connection.prepareStatement(
                                  "DELETE FROM bank_accounts"
