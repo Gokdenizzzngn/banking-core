@@ -147,81 +147,34 @@ public class AccountRepository {
         return true;
     }
 
-    public boolean withdraw(String accountNumber, BigDecimal amount)
-            throws SQLException {
+    public boolean withdraw(String accountNumber, BigDecimal amount) {
 
         String updateSql = """
             UPDATE bank_accounts
-            SET balance = balance - ?
-            WHERE account_number = ?
-              AND balance >= ?
+            SET balance = balance - :amount
+            WHERE account_number = :accountNumber AND balance >= :amount
             """;
 
         String insertSql = """
-            INSERT INTO transactions (
-                account_number, type, amount
-            )
-            VALUES (?, 'WITHDRAW', ?)
+            INSERT INTO transactions (account_number, type, amount)
+            VALUES (:accountNumber, 'WITHDRAW', :amount)
             """;
 
-        try (Connection connection =
-                     DatabaseConnection.getConnection()) {
+        int affectedRows = jdbcClient.sql(updateSql)
+                .param("amount", amount)
+                .param("accountNumber", accountNumber)
+                .update();
 
-            connection.setAutoCommit(false);
-
-            try {
-                int affectedRows;
-
-                try (PreparedStatement statement =
-                             connection.prepareStatement(updateSql)) {
-
-                    statement.setBigDecimal(1, amount);
-                    statement.setString(2, accountNumber);
-                    statement.setBigDecimal(3, amount);
-
-                    affectedRows = statement.executeUpdate();
-                }
-
-                if (affectedRows == 0) {
-                    connection.rollback();
-                    return false;
-                }
-
-                if (affectedRows != 1) {
-                    throw new SQLException(
-                            "Beklenmeyen güncellenen satır sayısı: "
-                                    + affectedRows
-                    );
-                }
-
-                try (PreparedStatement statement =
-                             connection.prepareStatement(insertSql)) {
-
-                    statement.setString(1, accountNumber);
-                    statement.setBigDecimal(2, amount);
-
-                    int insertedRows = statement.executeUpdate();
-
-                    if (insertedRows != 1) {
-                        throw new SQLException(
-                                "Para çekme hareketi kaydedilemedi."
-                        );
-                    }
-                }
-
-                connection.commit();
-                return true;
-
-            } catch (SQLException | RuntimeException e) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackError) {
-                    e.addSuppressed(rollbackError);
-                }
-
-                throw e;
-            }
+        if (affectedRows == 0) {
+            return false;
         }
+
+        jdbcClient.sql(insertSql)
+                .param("accountNumber", accountNumber)
+                .param("amount", amount)
+                .update();
+
+        return true;
     }
 
     private UUID executeTransfer(

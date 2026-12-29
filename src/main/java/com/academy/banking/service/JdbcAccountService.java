@@ -76,6 +76,7 @@ public class JdbcAccountService {
         }
     }
 
+    @Transactional
     public void withdraw(String accountNumber, BigDecimal amount)
             throws SQLException {
 
