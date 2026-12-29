@@ -34,7 +34,7 @@ class AccountTransferIntegrationTest {
         String senderNumber = "S" + suffix;
         String receiverNumber = "R" + suffix;
 
-        AccountRepository repository = new AccountRepository();
+        AccountRepository repository = new AccountRepository(TestDatabase.jdbcClient());
 
         try {
             // ARRANGE

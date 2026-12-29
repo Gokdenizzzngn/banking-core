@@ -15,40 +15,33 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 @Repository
 public class AccountRepository {
 
-    public List<BankAccount> findAll() throws SQLException {
+    private final JdbcClient jdbcClient;
 
-        String sql = """
-                SELECT account_number, owner_name, balance
-                FROM bank_accounts
-                ORDER BY account_number
-                """;
-
-        List<BankAccount> accounts = new ArrayList<>();
-
-        try (Connection connection =
-                     DatabaseConnection.getConnection();
-
-             PreparedStatement statement =
-                     connection.prepareStatement(sql);
-
-             ResultSet resultSet =
-                     statement.executeQuery()) {
-
-            while (resultSet.next()) {
-
-                accounts.add(mapRow(resultSet));
-            }
-        }
-
-        return accounts;
+    public AccountRepository(JdbcClient jdbcClient) {
+        this.jdbcClient = jdbcClient;
     }
 
-    private BankAccount mapRow(ResultSet resultSet)
+    public List<BankAccount> findAll() {
+
+        String sql = """
+            SELECT account_number, owner_name, balance
+            FROM bank_accounts
+            ORDER BY account_number
+            """;
+
+        return jdbcClient.sql(sql)
+                .query(this::mapRow)
+                .list();
+    }
+
+    private BankAccount mapRow(ResultSet resultSet, int rowNumber)
             throws SQLException {
 
         String accountNumber =
@@ -67,31 +60,18 @@ public class AccountRepository {
         );
     }
 
-    public Optional<BankAccount> findByAccountNumber(String accountNumber) throws SQLException {
+    public Optional<BankAccount> findByAccountNumber(String accountNumber) {
 
         String sql = """
             SELECT account_number, owner_name, balance
             FROM bank_accounts
-            WHERE account_number = ?
+            WHERE account_number = :accountNumber
             """;
 
-        try (Connection connection =
-                     DatabaseConnection.getConnection();
-
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
-
-            statement.setString(1, accountNumber);
-
-            try (ResultSet resultSet = statement.executeQuery()) {
-
-                if (resultSet.next()) {
-                    return Optional.of(mapRow(resultSet));
-                }
-
-                return Optional.empty();
-            }
-        }
+        return jdbcClient.sql(sql)
+                .param("accountNumber", accountNumber)
+                .query(this::mapRow)
+                .optional();
     }
 
     public void save(BankAccount account) throws SQLException {

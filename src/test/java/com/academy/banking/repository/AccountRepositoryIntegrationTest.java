@@ -29,7 +29,7 @@ class AccountRepositoryIntegrationTest {
             );
         }
 
-        repository = new AccountRepository();
+        repository = new AccountRepository(TestDatabase.jdbcClient());
 
         try (Connection connection =
                      DatabaseConnection.getConnection()) {
