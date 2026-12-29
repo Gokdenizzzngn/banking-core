@@ -117,72 +117,34 @@ public class AccountRepository {
         }
     }
 
-    public boolean deposit(String accountNumber, BigDecimal amount)
-            throws SQLException {
+    public boolean deposit(String accountNumber, BigDecimal amount) {
 
         String updateSql = """
             UPDATE bank_accounts
-            SET balance = balance + ?
-            WHERE account_number = ?
+            SET balance = balance + :amount
+            WHERE account_number = :accountNumber
             """;
 
         String insertSql = """
-            INSERT INTO transactions (
-                account_number, type, amount
-            )
-            VALUES (?, 'DEPOSIT', ?)
+            INSERT INTO transactions (account_number, type, amount)
+            VALUES (:accountNumber, 'DEPOSIT', :amount)
             """;
 
-        try (Connection connection =
-                     DatabaseConnection.getConnection()) {
+        int affectedRows = jdbcClient.sql(updateSql)
+                .param("amount", amount)
+                .param("accountNumber", accountNumber)
+                .update();
 
-            connection.setAutoCommit(false);
-
-            try {
-                int affectedRows;
-
-                try (PreparedStatement statement =
-                             connection.prepareStatement(updateSql)) {
-
-                    statement.setBigDecimal(1, amount);
-                    statement.setString(2, accountNumber);
-
-                    affectedRows = statement.executeUpdate();
-                }
-
-                if (affectedRows == 0) {
-                    connection.rollback();
-                    return false;
-                }
-
-                if (affectedRows != 1) {
-                    throw new SQLException(
-                            "Beklenmeyen güncellenen hesap sayısı: "
-                                    + affectedRows
-                    );
-                }
-
-                try (PreparedStatement statement =
-                             connection.prepareStatement(insertSql)) {
-
-                    statement.setString(1, accountNumber);
-                    statement.setBigDecimal(2, amount);
-
-                    statement.executeUpdate();
-                }
-
-                connection.commit();
-                return true;
-
-            } catch (SQLException | RuntimeException e) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackError) {
-                    e.addSuppressed(rollbackError);
-                }
-                throw e;
-            }
+        if (affectedRows == 0) {
+            return false;
         }
+
+        jdbcClient.sql(insertSql)
+                .param("accountNumber", accountNumber)
+                .param("amount", amount)
+                .update();
+
+        return true;
     }
 
     public boolean withdraw(String accountNumber, BigDecimal amount)

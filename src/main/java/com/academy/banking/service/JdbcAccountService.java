@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.math.BigDecimal;
 import com.academy.banking.exception.AccountNotFoundException;
 import com.academy.banking.exception.InsufficientFundsException;
+import org.springframework.transaction.annotation.Transactional;
 
 
 @Service
@@ -51,6 +52,7 @@ public class JdbcAccountService {
         return accountRepository.findByAccountNumber(accountNumber);
     }
 
+    @Transactional
     public void deposit(String accountNumber, BigDecimal amount)
             throws SQLException {
 
