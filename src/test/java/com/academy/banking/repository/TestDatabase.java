@@ -3,9 +3,9 @@ package com.academy.banking.repository;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-class TestDatabase {
+public class TestDatabase {
 
-    static JdbcClient jdbcClient() {
+   public static JdbcClient jdbcClient() {
         return JdbcClient.create(new DriverManagerDataSource(
                 System.getenv("DB_URL"),
                 System.getenv("DB_USER"),
