@@ -85,4 +85,29 @@ class JdbcAccountServiceIntegrationTest {
                 () ->  service.withdraw("YOK", new BigDecimal("100.00")));
 
     }
+
+    @Test
+    void shouldIncreaseBalanceWhenDepositing() throws SQLException {
+
+        // 1. 50 TL yatır
+
+        service.deposit(accountNumber,new BigDecimal("50.00"));
+
+        // 2. Bakiyenin 150.00 olduğunu doğrula
+
+        assertBalance("150.00");
+
+    }
+
+    @Test
+    void shouldRejectDepositWhenAccountDoesNotExist() {
+
+        // Olmayan hesaba para yaıtırınca AccountNotFoundException hatası fırlat.
+
+        assertThrows(
+                AccountNotFoundException.class,
+                () ->  service.deposit("YOK", new BigDecimal("500.00")));
+
+    }
+
 }
