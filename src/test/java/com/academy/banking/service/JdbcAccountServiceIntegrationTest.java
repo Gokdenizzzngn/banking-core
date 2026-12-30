@@ -110,4 +110,47 @@ class JdbcAccountServiceIntegrationTest {
 
     }
 
+    @Test
+    void shouldRejectTransferWhenBalanceIsInsufficient() throws SQLException {
+
+        String receiverNumber = "R" + UUID.randomUUID().toString().substring(0, 8);
+
+        service.createAccount(new BankAccount(
+                receiverNumber, "Receiver", new BigDecimal("0.00")
+        ));
+
+        assertThrows(
+                InsufficientFundsException.class,
+                () -> service.transfer(
+                        accountNumber, receiverNumber, new BigDecimal("500.00")));
+
+        assertBalance("100.00");
+    }
+
+    @Test
+    void shouldRejectTransferWhenReceiverDoesNotExist() throws SQLException {
+
+        // Alıcı yoksa hata fırlattığını ve gönderenden bakiyeyi değişmediğini kontrol et.
+
+        assertThrows(
+                AccountNotFoundException.class,
+                () -> service.transfer(
+                        accountNumber, "YOK", new BigDecimal("50.00")));
+
+        assertBalance("100.00");
+    }
+
+    @Test
+    void shouldRejectTransferToSameAccount() throws SQLException {
+
+        // Kendine para göndermeye çalışınca hata fırlattığını ve bakiyeyi değişmediğini kontrol et.
+
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> service.transfer(
+                        accountNumber, accountNumber, new BigDecimal("50.00")));
+
+        assertBalance("100.00");
+    }
+
 }
