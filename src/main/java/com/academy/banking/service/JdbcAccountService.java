@@ -34,14 +34,13 @@ public class JdbcAccountService {
         try {
             accountRepository.save(account);
 
-        } catch (DuplicateKeyException e) {
+        } catch (DuplicateKeyException e)
             {
                 throw new AccountAlreadyExistsException(
                         account.getAccountNumber()
                 );
             }
         }
-    }
     public Optional<BankAccount> getAccount(
             String accountNumber
     ) throws SQLException {
@@ -106,6 +105,7 @@ public class JdbcAccountService {
 
     @Transactional
     public UUID transfer(
+            UUID idempotencyKey,
             String senderNumber,
             String receiverNumber,
             BigDecimal amount
@@ -144,6 +144,7 @@ public class JdbcAccountService {
         }
 
         return accountRepository.transfer(
+                idempotencyKey,
                 senderNumber,
                 receiverNumber,
                 amount

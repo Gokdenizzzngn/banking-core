@@ -195,6 +195,7 @@ public class AccountRepository {
     }
 
     public UUID transfer(
+            UUID idempotencyKey,
             String senderNumber,
             String receiverNumber,
             BigDecimal amount
@@ -216,6 +217,13 @@ public class AccountRepository {
         BankAccount sender = findInList(accounts, senderNumber);
         findInList(accounts, receiverNumber); // alıcı yoksa hata fırlatır
 
+        boolean isNewRequest = insertTransferRequest(
+                idempotencyKey, senderNumber, receiverNumber, amount);
+
+        if (!isNewRequest) {
+            return findTransferId(idempotencyKey);   // para göndermeden ilk transferin kimliğini dön
+        }
+
         if (sender.getBalance().compareTo(amount) < 0) {
             throw new InsufficientFundsException(senderNumber);
         }
@@ -230,41 +238,62 @@ public class AccountRepository {
 
         insertTransferRecord(receiverNumber,"TRANSFER_IN", amount,transferId);
 
+        completeTransferRequest(idempotencyKey, transferId);
 
         return transferId;
     }
 
     private boolean insertTransferRequest(
-            Connection connection,
             UUID idempotencyKey,
             String senderNumber,
             String receiverNumber,
             BigDecimal amount
-    ) throws SQLException {
-
+    ) {
         String sql = """
-            INSERT INTO transfer_requests (
-                idempotency_key,
-                sender_account_number,
-                receiver_account_number,
-                amount,
-                status
-            )
-            VALUES (?, ?, ?, ?, 'PENDING')
+            INSERT INTO transfer_requests
+                (idempotency_key, sender_account_number,
+                 receiver_account_number, amount, status)
+            VALUES (:idempotencyKey, :sender, :receiver, :amount, 'PENDING')
             ON CONFLICT (idempotency_key) DO NOTHING
             """;
 
-        try (PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
+        int affectedRows = jdbcClient.sql(sql)
+                .param("idempotencyKey", idempotencyKey)
+                .param("sender", senderNumber)
+                .param("receiver", receiverNumber)
+                .param("amount", amount)
+                .update();
 
-            statement.setObject(1, idempotencyKey);
-            statement.setString(2, senderNumber);
-            statement.setString(3, receiverNumber);
-            statement.setBigDecimal(4, amount);
-
-            int affectedRows = statement.executeUpdate();
-
-            return affectedRows == 1;
-        }
+        return affectedRows == 1;
     }
+
+    private UUID findTransferId(UUID idempotencyKey) {
+
+        String sql = """
+            SELECT transfer_id
+            FROM transfer_requests
+            WHERE idempotency_key = :idempotencyKey
+            """;
+
+        return jdbcClient.sql(sql)
+                .param("idempotencyKey", idempotencyKey)
+                .query(UUID.class)
+                .single();
+    }
+
+    private void completeTransferRequest(UUID idempotencyKey, UUID transferId) {
+
+
+        String sql = """
+            UPDATE transfer_requests
+            SET transfer_id = :transferId, status ='COMPLETED'
+            WHERE idempotency_key = :idempotencyKey
+            """;
+
+        jdbcClient.sql(sql)
+                .param("idempotencyKey", idempotencyKey)
+                .param("transferId", transferId)
+                .update();
+    }
+
 }

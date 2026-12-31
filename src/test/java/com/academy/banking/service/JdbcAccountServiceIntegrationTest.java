@@ -122,7 +122,7 @@ class JdbcAccountServiceIntegrationTest {
 
         assertThrows(
                 InsufficientFundsException.class,
-                () -> service.transfer(
+                () -> service.transfer(UUID.randomUUID(),
                         accountNumber, receiverNumber, new BigDecimal("500.00")));
 
         assertBalance("100.00");
@@ -135,7 +135,7 @@ class JdbcAccountServiceIntegrationTest {
 
         assertThrows(
                 AccountNotFoundException.class,
-                () -> service.transfer(
+                () -> service.transfer(UUID.randomUUID(),
                         accountNumber, "YOK", new BigDecimal("50.00")));
 
         assertBalance("100.00");
@@ -148,7 +148,7 @@ class JdbcAccountServiceIntegrationTest {
 
         assertThrows(
                 IllegalArgumentException.class,
-                () -> service.transfer(
+                () -> service.transfer(UUID.randomUUID(),
                         accountNumber, accountNumber, new BigDecimal("50.00")));
 
         assertBalance("100.00");
@@ -157,15 +157,30 @@ class JdbcAccountServiceIntegrationTest {
     @Test
     void shouldRejectAccountWhenNumberAlreadyExists() throws SQLException {
 
-        // accountNumber zaten setUp() içinde açıldı.
-        // Aynı numarayla ikinci hesap açınca
-        // AccountAlreadyExistsException fırlattığını doğrula
-
-
         assertThrows(
                 AccountAlreadyExistsException.class,
                 () -> service.createAccount(new BankAccount(
                         accountNumber, "Test User")));
+    }
+
+    @Test
+    void shouldTransferOnlyOnceWhenSameRequestIsRepeated() throws SQLException {
+
+        String receiverNumber = "R" + UUID.randomUUID().toString().substring(0, 8);
+
+        service.createAccount(new BankAccount(
+                receiverNumber, "Receiver", new BigDecimal("0.00")
+        ));
+
+        UUID key = UUID.randomUUID();
+
+        UUID firstId = service.transfer(key,accountNumber,receiverNumber, new BigDecimal("30.00"));
+
+        UUID secondId = service.transfer(key,accountNumber,receiverNumber, new BigDecimal("30.00"));
+
+         assertEquals(firstId,secondId);
+
+        assertBalance("70.00");
     }
 
 }

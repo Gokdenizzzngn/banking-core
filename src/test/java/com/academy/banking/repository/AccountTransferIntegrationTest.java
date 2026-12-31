@@ -42,7 +42,7 @@ class AccountTransferIntegrationTest {
             insertAccount(receiverNumber, "Receiver", "500.00");
 
             // ACT
-            UUID transferId = repository.transfer(
+            UUID transferId = repository.transfer(UUID.randomUUID(),
                     senderNumber,
                     receiverNumber,
                     new BigDecimal("200.00")
@@ -155,6 +155,17 @@ class AccountTransferIntegrationTest {
 
         try (Connection connection =
                      DatabaseConnection.getConnection()) {
+
+
+            try (PreparedStatement statement =
+                         connection.prepareStatement("""
+                     DELETE FROM transfer_requests
+                     WHERE sender_account_number = ?
+                     """)) {
+
+                statement.setString(1, senderNumber);
+                statement.executeUpdate();
+            }
 
             try (PreparedStatement statement =
                          connection.prepareStatement("""

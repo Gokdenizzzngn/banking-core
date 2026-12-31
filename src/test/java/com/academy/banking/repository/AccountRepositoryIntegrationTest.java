@@ -36,6 +36,13 @@ class AccountRepositoryIntegrationTest {
 
             try (PreparedStatement statement =
                          connection.prepareStatement(
+                                 "DELETE FROM transfer_requests"
+                         )) {
+                statement.executeUpdate();
+            }
+
+            try (PreparedStatement statement =
+                         connection.prepareStatement(
                                  "DELETE FROM transactions"
                          )) {
                 statement.executeUpdate();

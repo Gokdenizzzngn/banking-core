@@ -19,16 +19,20 @@ public class TransferController {
 
     private final JdbcAccountService accountService;
 
-    public TransferController(JdbcAccountService accountService) {
+    public TransferController(JdbcAccountService accountService)
+    {
+
         this.accountService = accountService;
     }
 
     @PostMapping
     public ResponseEntity<TransferResponse> transfer(
+            @RequestHeader("Idempotency-Key") UUID idempotencyKey,
             @Valid @RequestBody TransferRequest request
     ) throws SQLException {
 
         UUID transferId = accountService.transfer(
+                idempotencyKey,
                 request.senderAccountNumber(),
                 request.receiverAccountNumber(),
                 request.amount()
