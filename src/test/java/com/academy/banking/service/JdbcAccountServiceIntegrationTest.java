@@ -2,6 +2,7 @@ package com.academy.banking.service;
 
 import com.academy.banking.exception.AccountAlreadyExistsException;
 import com.academy.banking.exception.AccountNotFoundException;
+import com.academy.banking.exception.IdempotencyConflictException;
 import com.academy.banking.exception.InsufficientFundsException;
 import com.academy.banking.model.BankAccount;
 import com.academy.banking.repository.AccountRepository;
@@ -183,4 +184,23 @@ class JdbcAccountServiceIntegrationTest {
         assertBalance("70.00");
     }
 
+    @Test
+    void shouldRejectReusedKeyWithDifferentAmount() throws SQLException
+    {
+        String receiverNumber = "R" + UUID.randomUUID().toString().substring(0, 8);
+
+        service.createAccount(new BankAccount(
+                receiverNumber, "Receiver", new BigDecimal("0.00")
+        ));
+
+        UUID key = UUID.randomUUID();
+
+       service.transfer(key,accountNumber,receiverNumber, new BigDecimal("30.00"));
+
+        assertThrows(
+                IdempotencyConflictException.class,
+                () -> service.transfer(key,accountNumber,receiverNumber,new BigDecimal("50.00")));
+
+        assertBalance("70.00");
+    }
 }

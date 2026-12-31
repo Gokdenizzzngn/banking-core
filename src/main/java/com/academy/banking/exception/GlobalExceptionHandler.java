@@ -85,4 +85,15 @@ public class GlobalExceptionHandler {
                 ));
     }
 
+    @ExceptionHandler(IdempotencyConflictException.class)
+    public ResponseEntity<ErrorResponse> handleIdempotencyError(
+            IdempotencyConflictException e) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse(
+                        "IDEMPOTENCY_CONFLICT",
+                        e.getMessage()
+                ));
+    }
+
 }

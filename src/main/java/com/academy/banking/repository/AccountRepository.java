@@ -1,6 +1,7 @@
 package com.academy.banking.repository;
 
 import com.academy.banking.config.DatabaseConnection;
+import com.academy.banking.exception.IdempotencyConflictException;
 import com.academy.banking.model.BankAccount;
 import java.util.UUID;
 import com.academy.banking.exception.AccountNotFoundException;
@@ -221,7 +222,7 @@ public class AccountRepository {
                 idempotencyKey, senderNumber, receiverNumber, amount);
 
         if (!isNewRequest) {
-            return findTransferId(idempotencyKey);   // para göndermeden ilk transferin kimliğini dön
+            return findTransferId(idempotencyKey,senderNumber,receiverNumber,amount);   // para göndermeden ilk transferin kimliğini dön
         }
 
         if (sender.getBalance().compareTo(amount) < 0) {
@@ -267,26 +268,36 @@ public class AccountRepository {
         return affectedRows == 1;
     }
 
-    private UUID findTransferId(UUID idempotencyKey) {
-
+    private UUID findTransferId(
+            UUID idempotencyKey,
+            String senderNumber,
+            String receiverNumber,
+            BigDecimal amount
+    ) {
         String sql = """
             SELECT transfer_id
             FROM transfer_requests
             WHERE idempotency_key = :idempotencyKey
+              AND sender_account_number = :senderNumber
+              AND receiver_account_number = :receiverNumber
+              AND amount = :amount
             """;
 
         return jdbcClient.sql(sql)
                 .param("idempotencyKey", idempotencyKey)
+                .param("senderNumber", senderNumber)
+                .param("receiverNumber", receiverNumber)
+                .param("amount", amount)
                 .query(UUID.class)
-                .single();
+                .optional()
+                .orElseThrow(() -> new IdempotencyConflictException(idempotencyKey));
     }
 
     private void completeTransferRequest(UUID idempotencyKey, UUID transferId) {
 
-
         String sql = """
             UPDATE transfer_requests
-            SET transfer_id = :transferId, status ='COMPLETED'
+            SET transfer_id = :transferId, status = 'COMPLETED'
             WHERE idempotency_key = :idempotencyKey
             """;
 
