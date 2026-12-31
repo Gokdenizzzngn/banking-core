@@ -29,10 +29,24 @@ class AccountRepositoryIntegrationTest {
             );
         }
 
-        repository = new AccountRepository();
+        repository = new AccountRepository(TestDatabase.jdbcClient());
 
         try (Connection connection =
                      DatabaseConnection.getConnection()) {
+
+            try (PreparedStatement statement =
+                         connection.prepareStatement(
+                                 "DELETE FROM transfer_requests"
+                         )) {
+                statement.executeUpdate();
+            }
+
+            try (PreparedStatement statement =
+                         connection.prepareStatement(
+                                 "DELETE FROM transactions"
+                         )) {
+                statement.executeUpdate();
+            }
 
             try (PreparedStatement deleteStatement =
                          connection.prepareStatement(

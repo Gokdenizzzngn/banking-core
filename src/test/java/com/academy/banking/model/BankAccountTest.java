@@ -227,4 +227,29 @@ class BankAccountTest {
                 account.getBalance().compareTo(new BigDecimal("500.00"))
         );
     }
+
+    @Test
+    void shouldNotAllowTransactionsToBeModifiedFromOutside() {
+
+        // 1. Hesaba 100 TL yatır
+
+        BigDecimal amount = new BigDecimal("100.00");
+        account.deposit(amount);
+
+
+        // 2. Geçmişi silmeye çalışınca hata fırlattığını doğrula
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> account.getTransactions().clear()
+                );
+
+        // 3. Geçmişte hâlâ 1 işlem olduğunu doğrula
+
+        assertEquals(
+                1,
+                account.getTransactions().size()
+                );
+
+    }
 }
