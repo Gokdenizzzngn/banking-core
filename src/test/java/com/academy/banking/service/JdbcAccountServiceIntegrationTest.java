@@ -1,5 +1,6 @@
 package com.academy.banking.service;
 
+import com.academy.banking.exception.AccountAlreadyExistsException;
 import com.academy.banking.exception.AccountNotFoundException;
 import com.academy.banking.exception.InsufficientFundsException;
 import com.academy.banking.model.BankAccount;
@@ -151,6 +152,20 @@ class JdbcAccountServiceIntegrationTest {
                         accountNumber, accountNumber, new BigDecimal("50.00")));
 
         assertBalance("100.00");
+    }
+
+    @Test
+    void shouldRejectAccountWhenNumberAlreadyExists() throws SQLException {
+
+        // accountNumber zaten setUp() içinde açıldı.
+        // Aynı numarayla ikinci hesap açınca
+        // AccountAlreadyExistsException fırlattığını doğrula
+
+
+        assertThrows(
+                AccountAlreadyExistsException.class,
+                () -> service.createAccount(new BankAccount(
+                        accountNumber, "Test User")));
     }
 
 }

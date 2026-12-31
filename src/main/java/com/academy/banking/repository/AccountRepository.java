@@ -74,49 +74,19 @@ public class AccountRepository {
                 .optional();
     }
 
-    public void save(BankAccount account) throws SQLException {
+    public void save(BankAccount account) {
 
         String sql = """
-            INSERT INTO bank_accounts (
-                account_number,
-                owner_name,
-                balance
-            )
-            VALUES (?, ?, ?)
+            INSERT INTO bank_accounts (account_number, owner_name, balance)
+            VALUES (:accountNumber,:ownerName,:balance)
             """;
 
-        try (Connection connection =
-                     DatabaseConnection.getConnection();
-
-             PreparedStatement statement =
-                     connection.prepareStatement(sql)) {
-
-            statement.setString(
-                    1,
-                    account.getAccountNumber()
-            );
-
-            statement.setString(
-                    2,
-                    account.getOwnerName()
-            );
-
-            statement.setBigDecimal(
-                    3,
-                    account.getBalance()
-            );
-
-            int affectedRows = statement.executeUpdate();
-
-            if (affectedRows != 1) {
-                throw new SQLException(
-                        "Hesap kaydedilemedi. Etkilenen satır: "
-                                + affectedRows
-                );
-            }
-        }
+        jdbcClient.sql(sql)
+                .param("accountNumber", account.getAccountNumber())
+                .param("ownerName", account.getOwnerName())
+                .param("balance", account.getBalance())
+                .update();
     }
-
     public boolean deposit(String accountNumber, BigDecimal amount) {
 
         String updateSql = """

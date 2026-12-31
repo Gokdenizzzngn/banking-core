@@ -3,6 +3,7 @@ package com.academy.banking.service;
 import com.academy.banking.exception.AccountAlreadyExistsException;
 import com.academy.banking.model.BankAccount;
 import com.academy.banking.repository.AccountRepository;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import java.util.Objects;
 import java.util.UUID;
@@ -23,8 +24,7 @@ public class JdbcAccountService {
         this.accountRepository = accountRepository;
     }
 
-    public void createAccount(BankAccount account)
-            throws SQLException {
+    public void createAccount(BankAccount account) {
 
         Objects.requireNonNull(
                 account,
@@ -34,15 +34,12 @@ public class JdbcAccountService {
         try {
             accountRepository.save(account);
 
-        } catch (SQLException e) {
-
-            if ("23505".equals(e.getSQLState())) {
+        } catch (DuplicateKeyException e) {
+            {
                 throw new AccountAlreadyExistsException(
                         account.getAccountNumber()
                 );
             }
-
-            throw e;
         }
     }
     public Optional<BankAccount> getAccount(
