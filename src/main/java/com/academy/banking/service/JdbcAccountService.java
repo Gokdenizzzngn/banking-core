@@ -107,6 +107,7 @@ public class JdbcAccountService {
         }
     }
 
+    @Transactional
     public UUID transfer(
             String senderNumber,
             String receiverNumber,

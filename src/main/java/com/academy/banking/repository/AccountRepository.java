@@ -177,182 +177,91 @@ public class AccountRepository {
         return true;
     }
 
-    private UUID executeTransfer(
-            Connection connection,
-            String senderNumber,
-            String receiverNumber,
-            BigDecimal amount
-    ) throws SQLException {
+    private void changeBalance(String accountNumber, BigDecimal change) {
 
-        String lockSql = """
-            SELECT account_number, balance
-            FROM bank_accounts
-            WHERE account_number IN (?, ?)
-            ORDER BY account_number
-            FOR UPDATE
-            """;
-
-        String withdrawSql = """
+        String sql = """
             UPDATE bank_accounts
-            SET balance = balance - ?
-            WHERE account_number = ?
-              AND balance >= ?
+            SET balance = balance + :change
+            WHERE account_number = :accountNumber
             """;
 
-        String depositSql = """
-            UPDATE bank_accounts
-            SET balance = balance + ?
-            WHERE account_number = ?
+        jdbcClient.sql(sql)
+                .param("change", change)
+                .param("accountNumber",accountNumber)
+                .update();
+    }
+
+    private void insertTransferRecord(
+            String accountNumber,
+            String type,
+            BigDecimal amount,
+            UUID transferId
+    ) {
+
+        String insertSql = """
+            INSERT INTO transactions (account_number, type, amount, transfer_id)
+            VALUES (:accountNumber, :type, :amount, :transferId)
             """;
 
-        String historySql = """
-            INSERT INTO transactions
-                (account_number, type, amount, transfer_id)
-            VALUES (?, ?, ?, ?)
-            """;
+        jdbcClient.sql(insertSql)
+                .param("accountNumber", accountNumber)
+                .param("type",type)
+                .param("amount",amount)
+                .param("transferId",transferId)
+                .update();
+    }
 
-        BigDecimal senderBalance = null;
-        boolean receiverExists = false;
-
-        // 1. Hesapları kilitle ve bakiyeyi oku.
-        try (PreparedStatement statement =
-                     connection.prepareStatement(lockSql)) {
-
-            statement.setString(1, senderNumber);
-            statement.setString(2, receiverNumber);
-
-            try (ResultSet resultSet = statement.executeQuery()) {
-
-                while (resultSet.next()) {
-
-                    String accountNumber =
-                            resultSet.getString("account_number");
-
-                    if (accountNumber.equals(senderNumber)) {
-                        senderBalance =
-                                resultSet.getBigDecimal("balance");
-                    }
-
-                    if (accountNumber.equals(receiverNumber)) {
-                        receiverExists = true;
-                    }
-                }
+    private BankAccount findInList(
+            List<BankAccount> accounts,
+            String accountNumber
+    ) {
+        for (BankAccount account : accounts) {
+            if (account.getAccountNumber().equals(accountNumber)) {
+                return account;
             }
         }
 
-        // 2. Hesapların varlığını ve bakiyeyi kontrol et.
-        if (senderBalance == null) {
-            throw new AccountNotFoundException(senderNumber);
-        }
-
-        if (!receiverExists) {
-            throw new AccountNotFoundException(receiverNumber);
-        }
-
-        if (senderBalance.compareTo(amount) < 0) {
-            throw new InsufficientFundsException(senderNumber);
-        }
-
-        // 3. Gönderenin bakiyesini azalt.
-        try (PreparedStatement statement =
-                     connection.prepareStatement(withdrawSql)) {
-
-            statement.setBigDecimal(1, amount);
-            statement.setString(2, senderNumber);
-            statement.setBigDecimal(3, amount);
-
-            if (statement.executeUpdate() != 1) {
-                throw new SQLException(
-                        "Gönderen bakiyesi güncellenemedi."
-                );
-            }
-        }
-
-        // 4. Alıcının bakiyesini artır.
-        try (PreparedStatement statement =
-                     connection.prepareStatement(depositSql)) {
-
-            statement.setBigDecimal(1, amount);
-            statement.setString(2, receiverNumber);
-
-            if (statement.executeUpdate() != 1) {
-                throw new SQLException(
-                        "Alıcı bakiyesi güncellenemedi."
-                );
-            }
-        }
-
-        // 5. Tek bir transfer UUID'si oluştur.
-        UUID transferId = UUID.randomUUID();
-
-        // 6. İki hareket kaydını oluştur.
-        try (PreparedStatement statement =
-                     connection.prepareStatement(historySql)) {
-
-            statement.setString(1, senderNumber);
-            statement.setString(2, "TRANSFER_OUT");
-            statement.setBigDecimal(3, amount);
-            statement.setObject(4, transferId);
-
-            int senderRows = statement.executeUpdate();
-
-            if (senderRows != 1) {
-                throw new SQLException(
-                        "Gönderen transfer hareketi kaydedilemedi."
-                );
-            }
-
-            statement.setString(1, receiverNumber);
-            statement.setString(2, "TRANSFER_IN");
-            statement.setBigDecimal(3, amount);
-            statement.setObject(4, transferId);
-
-            int receiverRows = statement.executeUpdate();
-
-            if (receiverRows != 1) {
-                throw new SQLException(
-                        "Alıcı transfer hareketi kaydedilemedi."
-                );
-            }
-        }
-
-        return transferId;
+        throw new AccountNotFoundException(accountNumber);
     }
 
     public UUID transfer(
             String senderNumber,
             String receiverNumber,
             BigDecimal amount
-    ) throws SQLException {
+    ) {
+        String lockSql = """
+            SELECT account_number, owner_name, balance
+            FROM bank_accounts
+            WHERE account_number IN (:sender, :receiver)
+            ORDER BY account_number
+            FOR UPDATE
+            """;
 
-        try (Connection connection =
-                     DatabaseConnection.getConnection()) {
+        List<BankAccount> accounts = jdbcClient.sql(lockSql)
+                .param("sender", senderNumber)
+                .param("receiver", receiverNumber)
+                .query(this::mapRow)
+                .list();
 
-            connection.setAutoCommit(false);
+        BankAccount sender = findInList(accounts, senderNumber);
+        findInList(accounts, receiverNumber); // alıcı yoksa hata fırlatır
 
-            try {
-                UUID transferId = executeTransfer(
-                        connection,
-                        senderNumber,
-                        receiverNumber,
-                        amount
-                );
-
-                connection.commit();
-
-                return transferId;
-
-            } catch (SQLException | RuntimeException e) {
-
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackError) {
-                    e.addSuppressed(rollbackError);
-                }
-
-                throw e;
-            }
+        if (sender.getBalance().compareTo(amount) < 0) {
+            throw new InsufficientFundsException(senderNumber);
         }
+
+        UUID transferId = UUID.randomUUID();
+
+        changeBalance(senderNumber,amount.negate());
+
+        changeBalance(receiverNumber,amount);
+
+        insertTransferRecord(senderNumber,"TRANSFER_OUT", amount,transferId);
+
+        insertTransferRecord(receiverNumber,"TRANSFER_IN", amount,transferId);
+
+
+        return transferId;
     }
 
     private boolean insertTransferRequest(
