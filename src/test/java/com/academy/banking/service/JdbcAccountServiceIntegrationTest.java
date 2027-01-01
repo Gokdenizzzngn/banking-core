@@ -5,36 +5,35 @@ import com.academy.banking.exception.AccountNotFoundException;
 import com.academy.banking.exception.IdempotencyConflictException;
 import com.academy.banking.exception.InsufficientFundsException;
 import com.academy.banking.model.BankAccount;
-import com.academy.banking.repository.AccountRepository;
-import com.academy.banking.repository.TestDatabase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import com.academy.banking.TestcontainersConfiguration;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
 class JdbcAccountServiceIntegrationTest {
 
+    @Autowired
     private JdbcAccountService service;
+    @Autowired
+    private JdbcClient jdbcClient;
+
     private String accountNumber;
+
 
     @BeforeEach
     void setUp() throws SQLException {
-
-        String url = System.getenv("DB_URL");
-
-        if (url == null || !url.endsWith("/banking_test_db")) {
-            throw new IllegalStateException(
-                    "Test yalnızca banking_test_db üzerinde çalışabilir."
-            );
-        }
-
-        service = new JdbcAccountService(
-                new AccountRepository(TestDatabase.jdbcClient())
-        );
 
         // Her test, 100 TL'lik yeni bir hesapla başlar
         accountNumber = "T" + UUID.randomUUID().toString().substring(0, 8);
@@ -203,4 +202,38 @@ class JdbcAccountServiceIntegrationTest {
 
         assertBalance("70.00");
     }
+
+    @Test
+    void shouldTransferMoneyAndRecordHistory() throws SQLException {
+
+        String receiverNumber = "R" + UUID.randomUUID().toString().substring(0, 8);
+
+        service.createAccount(new BankAccount(
+                receiverNumber, "Receiver", new BigDecimal("0.00")
+        ));
+
+        UUID key = UUID.randomUUID();
+        // 1. 30 TL gönder, sonucu transferId'ye al
+       UUID transferId = service.transfer(key,accountNumber,receiverNumber,new BigDecimal("30.00"));
+
+        // 2. Gönderenin bakiyesi 70.00 olmalı
+        assertBalance("70.00");
+
+        // 3. Alıcının bakiyesi 30.00 olmalı
+       BigDecimal receiverbalance = service.getAccount(receiverNumber).orElseThrow().getBalance();
+        assertEquals(new BigDecimal("30.00"),receiverbalance);
+
+        // 4. Geçmişte iki kayıt olmalı
+        List<String> types = jdbcClient.sql("""
+                    SELECT type FROM transactions
+                    WHERE transfer_id = :transferId
+                    ORDER BY type
+                    """)
+                .param("transferId", transferId)
+                .query(String.class)
+                .list();
+
+        assertEquals(List.of("TRANSFER_IN", "TRANSFER_OUT"), types);
+    }
+
 }

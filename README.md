@@ -1,5 +1,7 @@
 # Banking Core
 
+![CI](https://github.com/gokdenizzzngn/banking-core/actions/workflows/ci.yml/badge.svg?branch=main)
+
 My project is a banking API. It lets users open accounts, deposit money 
 and send money.
 
