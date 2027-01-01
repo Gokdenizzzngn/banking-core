@@ -1,6 +1,5 @@
 package com.academy.banking.repository;
 
-import com.academy.banking.config.DatabaseConnection;
 import com.academy.banking.exception.IdempotencyConflictException;
 import com.academy.banking.model.BankAccount;
 import java.util.UUID;
@@ -9,11 +8,8 @@ import com.academy.banking.exception.InsufficientFundsException;
 
 
 import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 

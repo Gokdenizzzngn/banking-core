@@ -1,77 +1,41 @@
 package com.academy.banking.repository;
 
-import com.academy.banking.config.DatabaseConnection;
+import com.academy.banking.TestcontainersConfiguration;
 import com.academy.banking.model.BankAccount;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.Optional;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@SpringBootTest
+@Import(TestcontainersConfiguration.class)
 class AccountRepositoryIntegrationTest {
 
+    @Autowired
     private AccountRepository repository;
 
+    @Autowired
+    private JdbcClient jdbcClient;
+
     @BeforeEach
-    void setUp() throws SQLException {
+    void setUp() {
 
-        String url = System.getenv("DB_URL");
+        jdbcClient.sql("DELETE FROM transfer_requests").update();
+        jdbcClient.sql("DELETE FROM transactions").update();
+        jdbcClient.sql("DELETE FROM bank_accounts").update();
 
-        if (url == null || !url.endsWith("/banking_test_db")) {
-            throw new IllegalStateException(
-                    "Test yalnızca banking_test_db üzerinde çalışabilir."
-            );
-        }
-
-        repository = new AccountRepository(TestDatabase.jdbcClient());
-
-        try (Connection connection =
-                     DatabaseConnection.getConnection()) {
-
-            try (PreparedStatement statement =
-                         connection.prepareStatement(
-                                 "DELETE FROM transfer_requests"
-                         )) {
-                statement.executeUpdate();
-            }
-
-            try (PreparedStatement statement =
-                         connection.prepareStatement(
-                                 "DELETE FROM transactions"
-                         )) {
-                statement.executeUpdate();
-            }
-
-            try (PreparedStatement deleteStatement =
-                         connection.prepareStatement(
-                                 "DELETE FROM bank_accounts"
-                         )) {
-                deleteStatement.executeUpdate();
-            }
-
-            try (PreparedStatement insertStatement =
-                         connection.prepareStatement("""
-                                 INSERT INTO bank_accounts
-                                 (account_number, owner_name, balance)
-                                 VALUES (?, ?, ?)
-                                 """)) {
-
-                insertStatement.setString(1, "TEST001");
-                insertStatement.setString(2, "Test User");
-                insertStatement.setBigDecimal(
-                        3,
-                        new BigDecimal("1500.00")
-                );
-
-                insertStatement.executeUpdate();
-            }
-        }
+        repository.save(new BankAccount(
+                "TEST001", "Test User", new BigDecimal("1500.00")
+        ));
     }
 
     @Test
@@ -105,27 +69,7 @@ class AccountRepositoryIntegrationTest {
     @Test
     void shouldReturnAllAccounts() throws SQLException {
 
-        String sql = """
-            INSERT INTO bank_accounts
-            (account_number, owner_name, balance)
-            VALUES (?, ?, ?)
-            """;
-
-        try (Connection connection =
-                     DatabaseConnection.getConnection();
-
-             PreparedStatement insertStatement =
-                     connection.prepareStatement(sql)) {
-
-            insertStatement.setString(1, "TEST002");
-            insertStatement.setString(2, "Ayşe Test");
-            insertStatement.setBigDecimal(
-                    3,
-                    new BigDecimal("2500.00")
-            );
-
-            insertStatement.executeUpdate();
-        }
+     repository.save(new BankAccount("TEST002","Ayşe Test",new BigDecimal("2500.00")));
 
             // ACT
         List<BankAccount> accounts = repository.findAll();
@@ -137,7 +81,6 @@ class AccountRepositoryIntegrationTest {
 
         assertEquals("TEST002", accounts.get(1).getAccountNumber());
 
-        assertEquals(0, new BigDecimal("2500.00")
-                .compareTo(accounts.get(1).getBalance()));
+        assertEquals(new BigDecimal("2500.00"), accounts.get(1).getBalance());
     }
 }
