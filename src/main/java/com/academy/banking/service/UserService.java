@@ -1,7 +1,10 @@
 package com.academy.banking.service;
 
+import com.academy.banking.exception.AccountAlreadyExistsException;
+import com.academy.banking.exception.EmailAlreadyExistsException;
 import com.academy.banking.model.User;
 import com.academy.banking.repository.UserRepository;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -19,7 +22,7 @@ public class UserService {
         this.passwordEncoder = passwordEncoder;
     }
 
-    public UUID register(String email, String password) {
+    public User register(String email, String password) {
 
         String passwordHash = passwordEncoder.encode(password);
 
@@ -30,8 +33,13 @@ public class UserService {
                 "CUSTOMER"
         );
 
-        userRepository.save(user);
+        try {
+            userRepository.save(user);
 
-        return user.id();
+        } catch (DuplicateKeyException e) {
+            throw new EmailAlreadyExistsException();
+        }
+
+        return user;
     }
 }

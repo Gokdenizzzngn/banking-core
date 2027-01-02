@@ -96,4 +96,15 @@ public class GlobalExceptionHandler {
                 ));
     }
 
+    @ExceptionHandler(EmailAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> emailAlreadyExists(
+            EmailAlreadyExistsException e) {
+
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ErrorResponse(
+                        "EMAIL_ALREADY_EXISTS",
+                        e.getMessage()
+                ));
+    }
+
 }
