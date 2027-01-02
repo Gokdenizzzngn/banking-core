@@ -1,7 +1,7 @@
 package com.academy.banking.service;
 
-import com.academy.banking.exception.AccountAlreadyExistsException;
 import com.academy.banking.exception.EmailAlreadyExistsException;
+import com.academy.banking.exception.InvalidCredentialsException;
 import com.academy.banking.model.User;
 import com.academy.banking.repository.UserRepository;
 import org.springframework.dao.DuplicateKeyException;
@@ -42,4 +42,17 @@ public class UserService {
 
         return user;
     }
+
+    public User login(String email, String password) {
+
+        User user = userRepository.findByEmail(email.toLowerCase(Locale.ROOT))
+                .orElseThrow(() -> new InvalidCredentialsException());
+
+        if (!passwordEncoder.matches(password, user.passwordHash())) {
+            throw new InvalidCredentialsException();
+        }
+
+        return user;
+    }
+
 }
